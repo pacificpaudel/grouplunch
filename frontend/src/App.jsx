@@ -1,14 +1,28 @@
 import React, { useState, useEffect, useCallback, createContext, useContext } from 'react';
 
 // ============== CONFIGURATION ==============
-const API_BASE_URL = 'http://localhost:5000/api';
-const GOOGLE_MAPS_API_KEY = 'YOUR_GOOGLE_MAPS_API_KEY';
+// Change this to your deployed backend URL
+const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+const GOOGLE_MAPS_API_KEY = process.env.REACT_APP_GOOGLE_MAPS_KEY || 'YOUR_GOOGLE_MAPS_API_KEY';
 
 // ============== API SERVICE ==============
 const api = {
-  getToken: () => localStorage.getItem('lunchsync_token'),
-  setToken: (token) => localStorage.setItem('lunchsync_token', token),
-  removeToken: () => localStorage.removeItem('lunchsync_token'),
+  getToken: () => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('lunchsync_token');
+    }
+    return null;
+  },
+  setToken: (token) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('lunchsync_token', token);
+    }
+  },
+  removeToken: () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('lunchsync_token');
+    }
+  },
   
   async request(endpoint, options = {}) {
     const token = this.getToken();
@@ -18,18 +32,23 @@ const api = {
       ...options.headers,
     };
     
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers,
-    });
-    
-    const data = await response.json();
-    
-    if (!response.ok) {
-      throw new Error(data.error || 'Request failed');
+    try {
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers,
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.error || 'Request failed');
+      }
+      
+      return data;
+    } catch (error) {
+      console.error('API Error:', error);
+      throw error;
     }
-    
-    return data;
   },
   
   // Auth
@@ -58,6 +77,9 @@ const api = {
   
   // Stats
   getGroupStats: () => api.request('/stats/group'),
+  
+  // Health
+  health: () => api.request('/health'),
 };
 
 // ============== AUTH CONTEXT ==============
@@ -77,6 +99,7 @@ const AuthProvider = ({ children }) => {
           const { user } = await api.getMe();
           setUser(user);
         } catch (error) {
+          console.error('Auth init error:', error);
           api.removeToken();
         }
       }
@@ -105,9 +128,14 @@ const AuthProvider = ({ children }) => {
   };
   
   const refreshUser = async () => {
-    const { user } = await api.getMe();
-    setUser(user);
-    return user;
+    try {
+      const { user } = await api.getMe();
+      setUser(user);
+      return user;
+    } catch (error) {
+      console.error('Refresh user error:', error);
+      throw error;
+    }
   };
   
   return (
@@ -208,7 +236,7 @@ const AuthPage = () => {
     try {
       await login(loginForm);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Login failed');
     }
     setLoading(false);
   };
@@ -220,7 +248,7 @@ const AuthPage = () => {
     try {
       await register(registerForm);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Registration failed');
     }
     setLoading(false);
   };
@@ -531,18 +559,25 @@ const HomePage = ({ onNavigate }) => {
         api.getGroups(),
         api.getGroupStats()
       ]);
-      setGroups(groupsData.groups);
+      setGroups(groupsData.groups || []);
       setStats(statsData.stats);
       
       if (user?.groupId) {
         const groupData = await api.getGroup(user.groupId);
         setCurrentGroup(groupData.group);
-        setGroupMembers(groupData.members);
+        setGroupMembers(groupData.members || []);
         
-        const restaurantData = await api.getCurrentRestaurant();
-        if (restaurantData.restaurant) {
-          setSelectedRestaurant(restaurantData.restaurant);
+        try {
+          const restaurantData = await api.getCurrentRestaurant();
+          if (restaurantData.restaurant) {
+            setSelectedRestaurant(restaurantData.restaurant);
+          }
+        } catch (e) {
+          // No current restaurant, that's ok
         }
+      } else {
+        setCurrentGroup(null);
+        setGroupMembers([]);
       }
     } catch (error) {
       console.error('Load data error:', error);
@@ -587,7 +622,7 @@ const HomePage = ({ onNavigate }) => {
     if (!searchEmail.trim()) return;
     try {
       const data = await api.searchUsers(searchEmail);
-      setSearchResults(data.users);
+      setSearchResults(data.users || []);
     } catch (error) {
       showToast(error.message, 'error');
     }
@@ -641,17 +676,7 @@ const HomePage = ({ onNavigate }) => {
   };
   
   if (loading) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        background: 'linear-gradient(180deg, #FEF3C7 0%, #FDE68A 50%, #FBBF24 100%)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center'
-      }}>
-        <Spinner />
-      </div>
-    );
+    return <Spinner />;
   }
   
   const avgRadius = stats?.avgRadius || '1.5';
@@ -684,7 +709,7 @@ const HomePage = ({ onNavigate }) => {
         </p>
       </div>
       
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '24px' }}>
         {/* Group Section */}
         <div style={{
           background: 'white',
@@ -813,6 +838,7 @@ const HomePage = ({ onNavigate }) => {
                           background: member.photo
                             ? `url(${member.photo}) center/cover`
                             : 'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
+                          backgroundSize: 'cover',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -820,7 +846,7 @@ const HomePage = ({ onNavigate }) => {
                           fontWeight: '600',
                           fontSize: '16px'
                         }}>
-                          {!member.photo && member.name.charAt(0)}
+                          {!member.photo && member.name?.charAt(0)}
                         </div>
                         <div>
                           <div style={{ fontWeight: '600', color: '#1F2937' }}>
@@ -1259,6 +1285,7 @@ const ProfilePage = () => {
             background: user?.photo
               ? `url(${user.photo}) center/cover`
               : 'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
+            backgroundSize: 'cover',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1399,7 +1426,7 @@ const ProfilePage = () => {
         
         {user?.visitHistory?.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {[...user.visitHistory].reverse().map((visit, index) => (
+            {[...(user.visitHistory || [])].reverse().map((visit, index) => (
               <div
                 key={index}
                 style={{
@@ -1472,7 +1499,9 @@ const MainApp = () => {
         zIndex: 100,
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between'
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '12px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{

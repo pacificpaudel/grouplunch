@@ -1,282 +1,170 @@
-# 🍽️ LunchSync - Team Lunch Planning SaaS
+# 🍽️ LunchSync - Deployment Guide
 
-A full-stack application that helps teams discover the perfect lunch spot together based on everyone's preferences and location radius.
-
-## Features
-
-### ✅ User Management
-- User registration with name, email, company, food preference, and search radius
-- Secure authentication with JWT tokens
-- Profile photo upload (base64)
-- Adjustable food preferences and search radius
-
-### ✅ Group Management
-- Create and join groups
-- One user can only be in one group at a time
-- Add registered users to your group via email search
-- Only the person who added a user can remove them (or themselves)
-- Group switching capability
-
-### ✅ Restaurant Finding
-- Intelligent restaurant selection based on group preferences
-- Average radius calculation across all group members
-- Weekly consistency - same result for all group members for the week
-- Re-evaluation on each "Find Restaurant" click
-- Google Maps integration with directions
-
-### ✅ Visit History
-- Automatic tracking of restaurant visits
-- View history in profile page
+This version is optimized for **Vercel** deployment.
 
 ---
 
-## Tech Stack
+## 🚀 Quick Deployment Steps
 
-- **Frontend**: React 18
-- **Backend**: Node.js + Express
-- **Database**: MongoDB Atlas
-- **Authentication**: JWT + bcrypt
-- **Styling**: Inline CSS (no dependencies)
+### Option 1: Deploy Backend to Vercel
+
+1. **Create a new Vercel project** for the backend:
+   ```bash
+   cd backend
+   vercel
+   ```
+
+2. **Set environment variables** in Vercel Dashboard:
+   - `MONGODB_URI`: `mongodb+srv://finconsultingtech_db_user:moKD5cPTkRaOSOCZ@cluster0.n0dtsml.mongodb.net/grouplunch?retryWrites=true&w=majority&appName=Cluster0`
+   - `JWT_SECRET`: `lunchsync_jwt_secret_key_2024`
+
+3. **Note your backend URL** (e.g., `https://lunchsync-api.vercel.app`)
+
+### Option 2: Deploy Backend to Railway/Render (Recommended)
+
+Vercel serverless functions have cold start issues with MongoDB. For better performance:
+
+**Railway:**
+1. Go to [railway.app](https://railway.app)
+2. Create new project → Deploy from GitHub
+3. Add environment variables
+4. Get your backend URL
+
+**Render:**
+1. Go to [render.com](https://render.com)
+2. Create new Web Service
+3. Connect your repo → Select backend folder
+4. Add environment variables
+5. Get your backend URL
 
 ---
 
-## 🚀 Quick Start
+### Deploy Frontend to Vercel
 
-### Prerequisites
-- Node.js 18+ installed
-- npm or yarn
-- MongoDB Atlas account (already configured)
+1. **Update API URL** in `frontend/src/App.jsx`:
+   ```javascript
+   const API_BASE_URL = 'https://YOUR-BACKEND-URL.vercel.app/api';
+   ```
 
-### 1. Clone/Download the Project
+2. **Or use environment variable** - Create `.env` in frontend:
+   ```
+   REACT_APP_API_URL=https://YOUR-BACKEND-URL/api
+   ```
 
-```bash
-# Navigate to the project folder
-cd lunchsync-fullstack
+3. **Deploy to Vercel:**
+   ```bash
+   cd frontend
+   vercel
+   ```
+
+---
+
+## 📁 Project Structure
+
+```
+lunchsync-vercel/
+├── backend/
+│   ├── api/
+│   │   └── index.js      # Main serverless API
+│   ├── package.json
+│   └── vercel.json       # Vercel config
+└── frontend/
+    ├── src/
+    │   ├── App.jsx       # React app
+    │   └── index.js
+    ├── public/
+    │   └── index.html
+    └── package.json
 ```
 
-### 2. Backend Setup
+---
+
+## 🔧 Troubleshooting
+
+### Error: FUNCTION_INVOCATION_FAILED
+
+**Common causes:**
+
+1. **MongoDB Connection Timeout**
+   - Check if your IP is whitelisted in Atlas (Network Access)
+   - Add `0.0.0.0/0` to allow all IPs (for Vercel's dynamic IPs)
+
+2. **Missing Environment Variables**
+   - Ensure MONGODB_URI and JWT_SECRET are set in Vercel
+
+3. **Cold Start Issues**
+   - First request may timeout
+   - Consider using Railway/Render instead of Vercel for backend
+
+### How to whitelist IPs in MongoDB Atlas:
+
+1. Go to [MongoDB Atlas](https://cloud.mongodb.com)
+2. Select your cluster
+3. Click **Network Access** in sidebar
+4. Click **Add IP Address**
+5. Click **Allow Access from Anywhere** (adds 0.0.0.0/0)
+6. Click **Confirm**
+
+---
+
+## 🧪 Test API Locally First
 
 ```bash
-# Navigate to backend folder
+# Terminal 1 - Backend
 cd backend
-
-# Install dependencies
 npm install
-
-# Start the server
 npm start
+# Visit http://localhost:5000/api/health
 
-# Or for development with auto-reload
-npm run dev
-```
-
-The backend will start on `http://localhost:5000`
-
-### 3. Frontend Setup
-
-```bash
-# Open a new terminal and navigate to frontend folder
+# Terminal 2 - Frontend
 cd frontend
-
-# Install dependencies
 npm install
-
-# Start the React app
 npm start
+# Visit http://localhost:3000
 ```
-
-The frontend will start on `http://localhost:3000`
 
 ---
 
 ## 📡 API Endpoints
 
-### Authentication
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/auth/register` | Register new user |
-| POST | `/api/auth/login` | Login user |
+| GET | `/api/health` | Health check |
+| POST | `/api/auth/register` | Register user |
+| POST | `/api/auth/login` | Login |
 | GET | `/api/auth/me` | Get current user |
-
-### Users
-| Method | Endpoint | Description |
-|--------|----------|-------------|
 | PUT | `/api/users/profile` | Update profile |
-| PUT | `/api/users/photo` | Update profile photo |
-| GET | `/api/users/search?email=` | Search users by email |
-| POST | `/api/users/visit` | Add restaurant visit |
-
-### Groups
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/groups` | Get all groups |
-| POST | `/api/groups` | Create new group |
-| GET | `/api/groups/:id` | Get group with members |
-| POST | `/api/groups/:id/join` | Join a group |
-| POST | `/api/groups/:id/add-member` | Add member to group |
-| POST | `/api/groups/:id/remove-member` | Remove member from group |
-| POST | `/api/groups/leave` | Leave current group |
-
-### Restaurants
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/restaurants/find` | Find restaurant for group |
-| GET | `/api/restaurants/current` | Get current week's restaurant |
-
-### Utilities
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/stats/group` | Get group statistics |
-| POST | `/api/seed` | Seed demo data |
+| GET | `/api/groups` | List groups |
+| POST | `/api/groups` | Create group |
+| POST | `/api/restaurants/find` | Find restaurant |
 
 ---
 
-## 🗄️ Database Collections
+## 🔐 Environment Variables
 
-### Users Collection
-```javascript
-{
-  _id: ObjectId,
-  name: String,
-  email: String (unique),
-  password: String (hashed),
-  company: String,
-  foodPreference: String,
-  radius: Number (0.5-5),
-  photo: String (base64),
-  groupId: ObjectId (ref: Group),
-  addedBy: ObjectId (ref: User),
-  visitHistory: [{
-    restaurant: String,
-    cuisine: String,
-    date: Date,
-    address: String,
-    rating: Number
-  }],
-  createdAt: Date,
-  updatedAt: Date
-}
+### Backend (Required)
+```
+MONGODB_URI=mongodb+srv://finconsultingtech_db_user:moKD5cPTkRaOSOCZ@cluster0.n0dtsml.mongodb.net/grouplunch?retryWrites=true&w=majority&appName=Cluster0
+JWT_SECRET=lunchsync_jwt_secret_key_2024
 ```
 
-### Groups Collection
-```javascript
-{
-  _id: ObjectId,
-  name: String,
-  createdBy: ObjectId (ref: User),
-  weeklyResult: {
-    week: Number,
-    year: Number,
-    restaurant: {
-      name: String,
-      cuisine: String,
-      rating: Number,
-      distance: Number,
-      address: String,
-      lat: Number,
-      lng: Number,
-      priceLevel: Number
-    }
-  },
-  createdAt: Date,
-  updatedAt: Date
-}
+### Frontend (Optional)
+```
+REACT_APP_API_URL=https://your-backend-url.vercel.app/api
 ```
 
 ---
 
-## 🔧 Configuration
+## 💡 Recommended Deployment Architecture
 
-### MongoDB Atlas
-The connection string is already configured in `server.js`:
+For production:
+
 ```
-mongodb+srv://finconsultingtech_db_user:***@cluster0.n0dtsml.mongodb.net/grouplunch
-```
-
-### Google Maps API (Optional)
-To enable map embeds and directions:
-1. Get a Google Maps API key from [Google Cloud Console](https://console.cloud.google.com)
-2. Enable Maps JavaScript API and Embed API
-3. Replace `YOUR_GOOGLE_MAPS_API_KEY` in `frontend/src/App.jsx`
-
----
-
-## 📱 Usage
-
-### 1. Register
-- Fill out the registration form with your details
-- Select your food preference and search radius
-
-### 2. Create/Join Group
-- Create a new group with a name
-- Or join an existing group
-
-### 3. Add Team Members
-- Search for registered users by email
-- Add them to your group
-
-### 4. Find Restaurant
-- Click "Find Today's Restaurant"
-- All group members see the same result
-- Result stays consistent for the week
-- Click "Get Directions" to navigate
-
-### 5. Track History
-- View your restaurant visit history in Profile
-- Adjust preferences anytime
-
----
-
-## 🔒 Security Notes
-
-For production deployment:
-1. Change `JWT_SECRET` to a strong, random value
-2. Use environment variables for sensitive data
-3. Enable HTTPS
-4. Add rate limiting
-5. Implement refresh tokens
-6. Add input validation/sanitization
-
----
-
-## 📝 Demo Accounts
-
-After running `POST /api/seed`:
-- **Email**: john@example.com, sarah@example.com, mike@example.com
-- **Password**: demo123
-
----
-
-## 🐛 Troubleshooting
-
-### MongoDB Connection Issues
-- Ensure your IP is whitelisted in Atlas
-- Check connection string format
-- Verify credentials
-
-### CORS Errors
-- Backend runs on port 5000
-- Frontend runs on port 3000
-- CORS is configured to allow all origins (development only)
-
-### Port Already in Use
-```bash
-# Kill process on port 5000
-npx kill-port 5000
-
-# Or change PORT in server.js
+Frontend (Vercel) → Backend (Railway/Render) → MongoDB Atlas
 ```
 
----
-
-## 📄 License
-
-MIT License - Feel free to use for personal or commercial projects.
+This avoids Vercel's serverless cold start issues with database connections.
 
 ---
 
-## 🤝 Support
-
-For issues or questions, create an issue in the repository or contact the development team.
-
-Happy lunching! 🍽️
+Need help? Check the error logs in your Vercel/Railway dashboard!
